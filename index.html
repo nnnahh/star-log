@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>기록의 별자리</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <header class="bar">
+    <button id="prev" class="nav" aria-label="이전 달">‹</button>
+    <h1 id="month-title">기록의 별자리</h1>
+    <button id="next" class="nav" aria-label="다음 달">›</button>
+  </header>
+
+  <main id="stage"></main>
+
+  <footer class="bar">
+    <p id="info">별을 눌러 보세요</p>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
