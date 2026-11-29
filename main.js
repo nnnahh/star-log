@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SYMBOLS, STAR, MOODS, LINE, GHOST, LAYOUT, DIGITS, CROSSINGS } from './config.js';
+import { SYMBOLS, STAR, MOODS, LINE, GHOST, SELECT, LAYOUT, DIGITS, CROSSINGS } from './config.js';
 import { RECORDS } from './data.js';
 
 // ---------- 데이터 준비 ----------
@@ -203,6 +203,18 @@ const dotTexture = canvasTexture(64, (g, size) => {
   g.fill();
 });
 
+// 선택한 별의 빛 테두리 텍스처 (가운데는 비어 있음)
+const ringTexture = canvasTexture(128, (g, size) => {
+  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0.0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.3, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.7, 'rgba(255,255,255,0.3)');
+  grad.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+});
+
 // 배경의 희미한 별 (움직이지 않음, 클릭 대상 아님)
 function mulberry32(a) {
   return function () {
@@ -314,6 +326,8 @@ let monthIndex = 0;
 
 function clearConstellation() {
   if (!current) return;
+  tweens.clear();
+  selected = null;
   current.group.traverse((o) => {
     o.geometry?.dispose();
     o.material?.dispose();
@@ -385,6 +399,108 @@ function render() {
   renderer.render(scene, camera);
 }
 
+// ---------- 애니메이션 ----------
+// 움직이는 것이 있을 때만 화면을 갱신해요.
+const tweens = new Set();
+let frame = 0;
+
+function tween(ms, step) {
+  const item = { start: performance.now(), ms, step };
+  tweens.add(item);
+  if (!frame) frame = requestAnimationFrame(tick);
+  return item;
+}
+
+function tick(now) {
+  frame = 0;
+  for (const item of tweens) {
+    const k = THREE.MathUtils.clamp((now - item.start) / item.ms, 0, 1);
+    item.step(k);
+    if (k === 1) tweens.delete(item);
+  }
+  render();
+  if (tweens.size) frame = requestAnimationFrame(tick);
+}
+
+const easeOut = (k) => 1 - (1 - k) ** 3;
+
+// ---------- 별 선택 ----------
+let selected = null; // { star, ring, grow }
+
+function selectStar(star) {
+  if (selected?.star === star) return;
+  deselectStar();
+  const mat = new THREE.SpriteMaterial({
+    map: ringTexture,
+    color: SYMBOLS[star.day.symbol].color,
+    opacity: 0,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const ring = new THREE.Sprite(mat);
+  ring.position.copy(star.sprite.position);
+  ring.scale.setScalar(SELECT.ringSize);
+  ring.renderOrder = 2;
+  current.group.add(ring);
+
+  // 커졌다가(growMs) 원래 크기로 돌아오며 테두리가 켜짐(settleMs)
+  const total = SELECT.growMs + SELECT.settleMs;
+  const grow = tween(total, (k) => {
+    const ms = k * total;
+    const up = easeOut(Math.min(ms / SELECT.growMs, 1));
+    const back = THREE.MathUtils.smoothstep((ms - SELECT.growMs) / SELECT.settleMs, 0, 1);
+    star.sprite.scale.setScalar(STAR.size * (1 + (SELECT.growScale - 1) * up * (1 - back)));
+    mat.opacity = SELECT.ringOpacity * back;
+  });
+  selected = { star, ring, grow };
+}
+
+function deselectStar() {
+  if (!selected) return;
+  const { star, ring, grow } = selected;
+  selected = null;
+  tweens.delete(grow);
+  const fromScale = star.sprite.scale.x, fromOpacity = ring.material.opacity;
+  tween(SELECT.fadeMs, (k) => {
+    star.sprite.scale.setScalar(THREE.MathUtils.lerp(fromScale, STAR.size, k));
+    ring.material.opacity = fromOpacity * (1 - k);
+    if (k === 1) {
+      ring.removeFromParent();
+      ring.material.dispose();
+    }
+  });
+}
+
+// ---------- 정보 카드 ----------
+const card = document.getElementById('card');
+const cardDate = document.getElementById('card-date');
+const cardDot = document.getElementById('card-dot');
+const cardSymbol = document.getElementById('card-symbol');
+const cardMood = document.getElementById('card-mood');
+const cardNote = document.getElementById('card-note');
+
+function showCard({ y, m, d, weekday, symbol, mood, note }) {
+  cardDate.textContent = `${y}년 ${m}월 ${d}일 (${WEEKDAYS[weekday]})`;
+  cardDot.style.background = SYMBOLS[symbol].color;
+  cardSymbol.textContent = SYMBOLS[symbol].label;
+  cardMood.textContent = `기분 ${'●'.repeat(mood)}${'○'.repeat(5 - mood)} ${mood}`;
+  cardNote.textContent = note || '';
+  cardNote.scrollTop = 0;
+  card.hidden = false;
+  infoEl.style.visibility = 'hidden';
+}
+
+function hideCard() {
+  card.hidden = true;
+  infoEl.style.visibility = '';
+}
+
+document.getElementById('card-close').addEventListener('click', () => {
+  deselectStar();
+  hideCard();
+});
+
 // ---------- 화면 크기 ----------
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -406,7 +522,7 @@ function showMonth(index) {
   titleEl.textContent = `${y}년 ${m}월`;
   prevBtn.disabled = index === 0;
   nextBtn.disabled = index === monthKeys.length - 1;
-  infoEl.textContent = '별을 눌러 보세요';
+  hideCard();
   buildConstellation(key);
   fitCamera();
   render();
@@ -435,10 +551,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
   if (best && !best.day) return; // 흐린 점: 아무것도 바꾸지 않음
   if (best) {
-    const { y, m, d, weekday } = best.day;
-    infoEl.textContent = `${y}년 ${m}월 ${d}일 (${WEEKDAYS[weekday]})`;
+    selectStar(best);
+    showCard(best.day);
   } else {
-    infoEl.textContent = '별을 눌러 보세요';
+    deselectStar();
+    hideCard();
   }
 });
 

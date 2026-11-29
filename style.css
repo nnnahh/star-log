@@ -62,3 +62,44 @@ h1 {
   font-size: 15px;
   color: #b9c4ee;
 }
+
+/* 정보 카드: 화면 위에 겹쳐 떠서 별 위치는 움직이지 않아요 */
+#card {
+  position: fixed;
+  z-index: 2;
+  left: 12px;
+  right: 12px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  padding: 10px 14px;
+  border: 1px solid rgba(169, 184, 255, 0.35);
+  border-radius: 14px;
+  background: rgba(14, 20, 42, 0.92);
+  font-size: 14px;
+  line-height: 1.5;
+}
+#card[hidden] { display: none; }
+#card p { margin: 0; }
+#card-date { padding-right: 32px; font-size: 15px; font-weight: 600; }
+.card-meta { display: flex; align-items: center; gap: 6px; color: #b9c4ee; }
+#card-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+#card-mood { margin-left: auto; white-space: nowrap; }
+#card-note { max-height: 4.5em; overflow-y: auto; overflow-wrap: anywhere; }
+
+#card-close {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #b9c4ee;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 넓은 화면: 오른쪽 아래 */
+@media (min-width: 720px) {
+  #card { left: auto; right: 24px; bottom: 16px; width: 300px; }
+}

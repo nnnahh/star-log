@@ -45,6 +45,17 @@ export const LINE = {
 // 빈 자리를 채우는 흐린 점 (눌러도 반응 없음)
 export const GHOST = { color: '#8d96b8', opacity: 0.4, size: 0.26 };
 
+// 별을 눌렀을 때: 잠깐 커졌다가 원래 크기로 돌아오고, 둘레에 빛 테두리가 남아요.
+// 테두리는 가운데가 비어 있어 별 밝기(=기분)를 바꾸지 않아요.
+export const SELECT = {
+  growScale: 1.8,         // 가장 커졌을 때 배율
+  growMs: 180,            // 커지는 시간
+  settleMs: 370,          // 원래 크기로 돌아오며 테두리가 켜지는 시간
+  fadeMs: 200,            // 선택이 풀릴 때 테두리가 사라지는 시간
+  ringSize: 1.4,          // 테두리 지름 (옆 별 중심에 닿지 않는 크기)
+  ringOpacity: 0.8,       // 테두리 밝기
+};
+
 // 별 배치
 export const LAYOUT = {
   mergeMaxDays: 3,        // 달의 첫 주·마지막 주가 이 날짜 수 이하면 옆 주에 합침
